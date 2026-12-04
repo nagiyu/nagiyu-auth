@@ -12,7 +12,7 @@ import { DeleteCommand, ScanCommand, type DynamoDBDocumentClient } from '@aws-sd
 import { createTable as createTableBase } from '@nagiyu/aws/testing';
 
 /**
- * infra/auth/lib/dynamodb-stack.ts の本番テーブル定義 (キー・GSI) と一致させたスキーマ。
+ * infra/lib/dynamodb-stack.ts の本番テーブル定義 (キー・GSI) と一致させたスキーマ。
  * TableName はプレースホルダであり、テーブル作成時に実際の名前で上書きする。
  */
 export const LOCAL_TABLE_SCHEMA: CreateTableCommandInput = {
