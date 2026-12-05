@@ -1,0 +1,87 @@
+---
+sources:
+  - infra/bin/app.ts
+  - infra/lib/cloudfront-stack.ts
+  - infra/lib/github-actions-stack.ts
+  - .github/workflows/deploy.yml
+sources_hash: a210f0b01bc0b67170fa51db75603563ce3d114892f219df3ac6b6ff026c15ae
+---
+
+# Auth のデプロイ先
+
+Auth は、全サービスの認証を担う Web アプリ (Lambda の Function URL を CloudFront で配信) を AWS に載せる。dev と prod の両方にデプロイする。
+
+## ホスト名
+
+| 環境 | ホスト名 |
+|---|---|
+| dev | `auth.dev.nagiyu.com` |
+| prod | `auth.nagiyu.com` |
+
+DNS レコードは、dev は CloudFront の基底スタックが、prod は shared の CNAME が作る。詳しくは nagiyu-platform の [DNS レコードの作り方](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/specs/deploy.md#dns-レコードの作り方) を参照。
+
+## スタック
+
+`infra/bin/app.ts` が、次の順に作る。環境は CDK の context `env` (既定は `dev`) で決まり、`{Env}` は `Dev` または `Prod`。dev と prod は別の AWS アカウントにある。
+
+| 順 | スタック | 役割 | 含むリソース |
+|---|---|---|---|
+| 1 | `NagiyuAuthDynamoDB{Env}` | ユーザー情報の保存 | DynamoDB テーブル |
+| 2 | `NagiyuAuthSecrets{Env}` | 認証のシークレット | Secrets Manager のシークレット ([シークレット](./resource/secrets.md)) |
+| 3 | `NagiyuAuthStripeSecrets{Env}` | 決済のシークレット | Secrets Manager のシークレット ([シークレット](./resource/secrets.md)) |
+| 4 | `NagiyuAuthECR{Env}` | イメージの置き場 | ECR リポジトリ |
+| 5 | `NagiyuAuthLambda{Env}` | Web アプリの実行 | Lambda (Function URL つき) |
+| 6 | `NagiyuAuthCloudFront{Env}` | Web アプリの配信 | CloudFront、Route53 の ALIAS (dev のみ) |
+| 7 | `NagiyuAuthGitHubActions{Env}` | このリポジトリの GitHub Actions が AWS に入るためのロール | IAM ロール (dev のアカウントは `nagiyu-auth-github-actions-dev` と `-pr`、prod のアカウントは `-prod`) |
+
+CloudFront のスタックは `us-east-1` に固定する (CloudFront の制約)。ほかのスタックのリージョンは、環境変数 `CDK_DEFAULT_REGION` で、未設定なら `us-east-1`。
+
+### GitHub Actions のロール
+
+ロールは、同じ名前の GitHub Environment (`dev` / `prod`) のジョブか、PR のジョブ (`-pr`) だけが引き受けられる。権限は、デプロイが実際に使う操作を、このサービスの資材に絞っている。どのロールにも同じ権限が付く。
+
+| 権限 | 使うところ |
+|---|---|
+| CDK の bootstrap のロール (`cdk-hnb659fds-*`) の引き受け | `cdk diff` と `cdk deploy` |
+| `nagiyu-auth-ecr-{env}` への push (push の最後に確かめるマニフェストの読み取りを含む) と、ECR のログイン | イメージの push |
+| `nagiyu-auth-google-oauth-{env}`、`nagiyu-auth-nextauth-secret-{env}`、`nagiyu-auth-stripe-{env}` の `secretsmanager:GetSecretValue` | `cdk diff` と `cdk deploy` に渡す context |
+| `NagiyuAuth*` のスタックの `cloudformation:DescribeStacks` | スタックの出力の読み取り |
+| タグ `Service` が `auth`、`Environment` が環境名の CloudFront のディストリビューションの `cloudfront:CreateInvalidation` と `cloudfront:GetInvalidation` | CloudFront のキャッシュの削除と、その完了を待つこと |
+| public ECR のログイン | イメージのビルド (ベースイメージの pull) |
+
+CloudFront の権限をディストリビューションの ID ではなくタグで絞るのは、ロールのスタックが CloudFront のスタックから独立していて、ID を引けないためである。
+
+ロールができるまで CI は AWS に入れないため、スタックを最初に作るときは、合成したテンプレートを人が CloudFormation の画面から上げる。
+
+CDK の bootstrap は、デプロイでは行わない。ロールは bootstrap のロールを引き受けるだけで、bootstrap のスタックを作る権限を持たない。
+
+## デプロイの流れ
+
+`.github/workflows/deploy.yml` が行う。
+
+| 項目 | 内容 |
+|---|---|
+| トリガー | develop・`integration/**`・master への push (文書・テスト・検査のワークフローなど、デプロイする資材に関わらないものだけの変更では走らない)。手動実行 (環境と、差分を見るだけ (`diff`) かデプロイまで行う (`deploy`) かを選ぶ) |
+| デプロイ先の環境 | 手動実行は選んだ環境。master への push は prod、それ以外の push は dev |
+| AWS の認証 | デプロイ先の環境と同じ名前の GitHub Environment の変数 `AWS_ROLE_ARN` のロール |
+| 並行実行 | 環境ごとに直列化する。実行中の run は止めず、待機中は最新だけ残す |
+| イメージのタグ | コミットの SHA |
+| 版 | web の `package.json` の `version`。イメージのビルドと、CDK に渡す `APP_VERSION` に使う |
+
+```mermaid
+flowchart TD
+    A[diff<br/>全スタックの差分] --> B[infrastructure-base<br/>ロール・DynamoDB・Secrets・StripeSecrets・ECR]
+    B --> C[build<br/>イメージ]
+    C --> D[infrastructure-app<br/>全スタック]
+    D --> E[verify<br/>ヘルスチェック・キャッシュの削除]
+```
+
+| ジョブ | 内容 |
+|---|---|
+| `diff` | シークレットを取り出し、全スタックの `cdk diff` をログに残す。手動実行で `diff` を選んだときは、ここで終わる |
+| `infrastructure-base` | ロール・DynamoDB・Secrets・StripeSecrets・ECR のスタックをデプロイする。ロールに足した権限が、同じ実行の後続のジョブから効くよう、ロールのスタックを先に置く。Secrets と StripeSecrets は、後のジョブが読むシークレットを持つ |
+| `build` | ECR のスタックの出力からリポジトリを取り出し、イメージをビルドして push する。core と web は Dockerfile の中でビルドする |
+| `infrastructure-app` | シークレットを取り出し、全スタックをデプロイする (`--all`) |
+| `verify` | CloudFront のスタックの出力からディストリビューションのドメイン名を取り出し、そのドメインの `/api/health` が 200 を返すまで確かめる。そのあと、ディストリビューションのキャッシュを全パス (`/*`) 削除し、完了を待つ |
+
+シークレットの値は、CDK の context で渡す ([シークレット](./resource/secrets.md#環境変数))。渡さないと、Google OAuth と NextAuth は仮の値 `PLACEHOLDER_...`、Stripe は空で合成される。
