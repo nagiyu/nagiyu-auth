@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Box,
+  Card,
+  CardContent,
   Table,
   TableBody,
   TableCell,
@@ -45,6 +47,12 @@ const STATUS_COLOR = { active: 'success', expired: 'warning', revoked: 'neutral'
 
 const NO_WRAP_CELL_SX = { whiteSpace: 'nowrap' } as const;
 
+// 最小幅が無いと、ほかの列に幅を取られて 1〜数文字ずつ折り返し、行が極端に高くなる
+const NOTE_CELL_SX = { minWidth: '16em', overflowWrap: 'anywhere' } as const;
+
+// カードの値は、長いメモでカードやページを横に広げないよう折り返す
+const CARD_VALUE_SX = { overflowWrap: 'anywhere' } as const;
+
 // 日付入力は共通部品の TextField が type="date" を持たないため、ネイティブの input を使う
 const DATE_INPUT_STYLE = {
   font: 'inherit',
@@ -57,6 +65,18 @@ const DATE_INPUT_STYLE = {
 
 // 絞るのは追加の選択肢だけ。既存の権利は有料ロール以外でも表示・変更できる
 const ROLE_OPTIONS = PAID_ROLES.map((role) => ({ value: role, label: getRoleName(role) }));
+
+/** カードの 1 項目。項目名を添えて、表の見出しなしでも読めるようにする */
+function CardField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary" component="div">
+        {label}
+      </Typography>
+      {children}
+    </Box>
+  );
+}
 
 interface RoleGrantsSectionProps {
   grants: readonly RoleGrant[];
@@ -220,6 +240,31 @@ export function RoleGrantsSection({
     );
   };
 
+  const renderExpiry = (row: GrantRow) => (
+    <>
+      {row.expiresAt !== undefined ? expiresAtToJstDate(row.expiresAt) : LABELS.NO_EXPIRY}
+      {row.previousExpiresAt !== undefined && (
+        <Typography variant="caption" color="text.secondary" component="span">
+          {' '}
+          (変更前: {expiresAtToJstDate(row.previousExpiresAt)})
+        </Typography>
+      )}
+    </>
+  );
+
+  const renderStatus = (row: GrantRow) => (
+    <>
+      <Chip size="sm" color={STATUS_COLOR[row.status]}>
+        {LABELS.STATUS[row.status]}
+      </Chip>
+      {row.pending !== null && (
+        <Chip size="sm" variant="outline" color="primary">
+          {LABELS.PENDING[row.pending]}
+        </Chip>
+      )}
+    </>
+  );
+
   return (
     <Box sx={{ mt: 4 }}>
       <Typography variant="h6" gutterBottom>
@@ -231,51 +276,75 @@ export function RoleGrantsSection({
           {LABELS.EMPTY}
         </Typography>
       ) : (
-        <TableContainer>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell sx={NO_WRAP_CELL_SX}>ロール</TableCell>
-                <TableCell sx={NO_WRAP_CELL_SX}>出どころ</TableCell>
-                <TableCell sx={NO_WRAP_CELL_SX}>有効期限</TableCell>
-                <TableCell sx={NO_WRAP_CELL_SX}>状態</TableCell>
-                <TableCell sx={NO_WRAP_CELL_SX}>メモ</TableCell>
-                <TableCell sx={NO_WRAP_CELL_SX}>操作</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.rowKey} data-testid="grant-row">
-                  <TableCell>{getRoleName(row.roleId)}</TableCell>
-                  <TableCell sx={NO_WRAP_CELL_SX}>{LABELS.SOURCE[row.source]}</TableCell>
-                  <TableCell sx={NO_WRAP_CELL_SX}>
-                    {row.expiresAt !== undefined
-                      ? expiresAtToJstDate(row.expiresAt)
-                      : LABELS.NO_EXPIRY}
-                    {row.previousExpiresAt !== undefined && (
-                      <Typography variant="caption" color="text.secondary" component="span">
-                        {' '}
-                        (変更前: {expiresAtToJstDate(row.previousExpiresAt)})
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell sx={NO_WRAP_CELL_SX}>
-                    <Chip size="sm" color={STATUS_COLOR[row.status]}>
-                      {LABELS.STATUS[row.status]}
-                    </Chip>
-                    {row.pending !== null && (
-                      <Chip size="sm" variant="outline" color="primary">
-                        {LABELS.PENDING[row.pending]}
-                      </Chip>
-                    )}
-                  </TableCell>
-                  <TableCell sx={{ overflowWrap: 'anywhere' }}>{row.sourceRef ?? ''}</TableCell>
-                  <TableCell>{renderOperations(row)}</TableCell>
+        <>
+          {/*
+            幅の切り替えは CSS で行い、初回描画でちらつかないようにする。900px 未満はカード、以上は表。
+            6 列の表は、メモの最小幅を足すと 900px 未満の入れ物に収まらず、操作の列が横スクロールの先に隠れる
+          */}
+          <TableContainer data-testid="grant-table" sx={{ display: { xs: 'none', md: 'block' } }}>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell sx={NO_WRAP_CELL_SX}>ロール</TableCell>
+                  <TableCell sx={NO_WRAP_CELL_SX}>出どころ</TableCell>
+                  <TableCell sx={NO_WRAP_CELL_SX}>有効期限</TableCell>
+                  <TableCell sx={NO_WRAP_CELL_SX}>状態</TableCell>
+                  <TableCell sx={NO_WRAP_CELL_SX}>メモ</TableCell>
+                  <TableCell sx={NO_WRAP_CELL_SX}>操作</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.rowKey} data-testid="grant-row">
+                    <TableCell>{getRoleName(row.roleId)}</TableCell>
+                    <TableCell sx={NO_WRAP_CELL_SX}>{LABELS.SOURCE[row.source]}</TableCell>
+                    <TableCell sx={NO_WRAP_CELL_SX}>{renderExpiry(row)}</TableCell>
+                    <TableCell sx={NO_WRAP_CELL_SX}>{renderStatus(row)}</TableCell>
+                    <TableCell sx={NOTE_CELL_SX}>{row.sourceRef ?? ''}</TableCell>
+                    <TableCell>{renderOperations(row)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <Box
+            data-testid="grant-cards"
+            sx={{ display: { xs: 'flex', md: 'none' }, flexDirection: 'column', gap: 2 }}
+          >
+            {rows.map((row) => {
+              const operations = renderOperations(row);
+              return (
+                <Card key={row.rowKey} variant="outlined" data-testid="grant-card">
+                  <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                    <Typography variant="subtitle1" component="h3" sx={CARD_VALUE_SX}>
+                      {getRoleName(row.roleId)}
+                    </Typography>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                      {renderStatus(row)}
+                    </Box>
+                    <CardField label="出どころ">
+                      <Typography variant="body2">{LABELS.SOURCE[row.source]}</Typography>
+                    </CardField>
+                    <CardField label="有効期限">
+                      <Typography variant="body2" component="div">
+                        {renderExpiry(row)}
+                      </Typography>
+                    </CardField>
+                    {row.sourceRef && (
+                      <CardField label="メモ">
+                        <Typography variant="body2" sx={CARD_VALUE_SX}>
+                          {row.sourceRef}
+                        </Typography>
+                      </CardField>
+                    )}
+                    {/* 縦に積むカードの中で、ボタンが幅いっぱいに伸びないようにする */}
+                    {operations && <Box>{operations}</Box>}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </Box>
+        </>
       )}
 
       <Box

@@ -547,6 +547,11 @@ describe('UserEditForm', () => {
       return JSON.parse(calls[calls.length - 1][1].body);
     }
 
+    // 表とカードは同じ内容を両方描き、幅で片方を CSS で隠す。jsdom は隠れた側も残すので、表に絞って操作する
+    function grantTable() {
+      return within(screen.getByTestId('grant-table'));
+    }
+
     function rowOf(text: string) {
       return screen
         .getAllByTestId('grant-row')
@@ -578,6 +583,21 @@ describe('UserEditForm', () => {
       ).toBeInTheDocument();
     });
 
+    it('カードにも同じ権利を出し、メモの無い権利にはメモの項目を出さない', async () => {
+      mockLoad();
+      await renderForm();
+      const cards = screen.getAllByTestId('grant-card');
+      expect(cards).toHaveLength(4);
+      const cardOf = (text: string) =>
+        cards.find((c) => c.textContent?.includes(text)) as HTMLElement;
+      expect(within(cardOf('支援')).getByText('メモ')).toBeInTheDocument();
+      expect(within(cardOf('Stripe')).queryByText('メモ')).not.toBeInTheDocument();
+      expect(within(cardOf('Stripe')).queryByRole('button')).not.toBeInTheDocument();
+      fireEvent.click(within(cardOf('支援')).getByRole('button', { name: '取り消し' }));
+      expect(within(cardOf('支援')).getByText('取り消し予定')).toBeInTheDocument();
+      expect(within(rowOf('支援')).getByText('取り消し予定')).toBeInTheDocument();
+    });
+
     it('取り消しは保存前の変更として表示し、元に戻せる', async () => {
       mockLoad();
       await renderForm();
@@ -601,10 +621,12 @@ describe('UserEditForm', () => {
       mockLoad();
       await renderForm();
       fireEvent.click(within(rowOf('期限切れ')).getByRole('button', { name: '期限の変更' }));
-      fireEvent.change(screen.getByLabelText('新しい期限'), { target: { value: '2099-06-30' } });
-      fireEvent.click(screen.getByRole('button', { name: '決定' }));
-      expect(screen.getByText('期限変更予定')).toBeInTheDocument();
-      expect(screen.getByText('2099-06-30')).toBeInTheDocument();
+      fireEvent.change(grantTable().getByLabelText('新しい期限'), {
+        target: { value: '2099-06-30' },
+      });
+      fireEvent.click(grantTable().getByRole('button', { name: '決定' }));
+      expect(grantTable().getByText('期限変更予定')).toBeInTheDocument();
+      expect(grantTable().getByText('2099-06-30')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: '保存' }));
       await waitFor(() => expect(mockPush).toHaveBeenCalled());
       expect(lastBody()).toEqual({
@@ -619,10 +641,14 @@ describe('UserEditForm', () => {
       mockLoad();
       await renderForm();
       fireEvent.click(within(rowOf('支援')).getByRole('button', { name: '期限の変更' }));
-      fireEvent.change(screen.getByLabelText('新しい期限'), { target: { value: '2000-01-01' } });
-      fireEvent.click(screen.getByRole('button', { name: '決定' }));
-      expect(screen.getByText('有効期限は今日以降の日付を指定してください')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'やめる' }));
+      fireEvent.change(grantTable().getByLabelText('新しい期限'), {
+        target: { value: '2000-01-01' },
+      });
+      fireEvent.click(grantTable().getByRole('button', { name: '決定' }));
+      expect(
+        grantTable().getByText('有効期限は今日以降の日付を指定してください')
+      ).toBeInTheDocument();
+      fireEvent.click(grantTable().getByRole('button', { name: 'やめる' }));
       expect(screen.queryByLabelText('新しい期限')).not.toBeInTheDocument();
     });
 
@@ -654,7 +680,7 @@ describe('UserEditForm', () => {
       fireEvent.change(screen.getByLabelText(/^有効期限/), { target: { value: '2099-01-01' } });
       fireEvent.change(screen.getByLabelText('メモ'), { target: { value: '寄付' } });
       fireEvent.click(screen.getByRole('button', { name: '追加' }));
-      expect(screen.getByText('追加予定')).toBeInTheDocument();
+      expect(grantTable().getByText('追加予定')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: '保存' }));
       await waitFor(() => expect(mockPush).toHaveBeenCalled());
       expect(lastBody().grantChanges).toEqual({
