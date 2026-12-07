@@ -13,6 +13,7 @@ Auth は、nagiyu プラットフォームのログインを集め、各サー�
 | `infra/` | AWS CDK のアプリ。ルートとは別の npm プロジェクト |
 | `capture/` | 画面の撮影の仕組み。ルートとは別の npm プロジェクト |
 | `docs/` | 要件と仕様 |
+| `.claude/skills/` | Claude のスキル。`exploratory-test` は探索的テストの、Auth に固有の部分 (起動の手順と勘所) |
 
 core・web は、ルートの `package.json` の npm workspaces で並べている。
 
