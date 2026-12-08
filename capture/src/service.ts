@@ -176,7 +176,11 @@ const userEdit: Scenario = {
     page = await ctx.freshPage({ roles: ADMIN_ROLES });
     await page.goto(editPath(EDIT_USER.userId));
     await ready(page, '課金の権利');
-    const rows = page.getByTestId('grant-row');
+    // 権利は幅によって表の行かカードのどちらかで出て、もう片方は隠れている
+    const rows = page
+      .getByTestId('grant-row')
+      .or(page.getByTestId('grant-card'))
+      .locator('visible=true');
     const extendRow = rows.filter({ hasText: '支援サービスでの支援' });
     await extendRow.getByRole('button', { name: '期限の変更' }).click();
     await extendRow.getByLabel('新しい期限').fill('2026-08-31');
@@ -189,7 +193,7 @@ const userEdit: Scenario = {
     await page.locator('#grant-add-date').fill('2026-12-31');
     await page.getByRole('group', { name: '課金の権利の追加' }).getByLabel('メモ').fill('3 か月分');
     await page.getByRole('button', { name: '追加', exact: true }).click();
-    await page.getByText('追加予定').waitFor();
+    await page.getByText('追加予定').locator('visible=true').waitFor();
     await ctx.shot('pending-changes');
 
     // 追加の入力が足りない (ロール未選択)
