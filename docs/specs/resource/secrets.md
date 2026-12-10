@@ -5,7 +5,7 @@ sources:
   - infra/lib/lambda-stack.ts
   - .github/workflows/deploy.yml
   - core/src/billing/stripe-client.ts
-sources_hash: 8c0c0f79f2e6e28861805f59d80da44fc9d89e910deb6a8fe856f86cf8c04910
+sources_hash: bfd99754dc1486a32c4a6bda7da671d99dfe5c2a4b21e34d301aab465dbf669f
 ---
 
 # シークレット
@@ -60,7 +60,7 @@ AWS CLI は、環境ごとに `--profile nagiyu-dev` か `--profile nagiyu-prod`
 
 ### Auth を再デプロイする
 
-値を環境変数へ反映するために、`.github/workflows/deploy.yml` を手動実行する。入力は `environment` (`dev` か `prod`) と `mode` (`deploy`)。手動実行は、`--ref` で指したブランチのコードをそのままデプロイするので、ブランチを必ず指定する。
+値を環境変数へ反映するために、`.github/workflows/deploy.yml` を手動実行する。入力は `environment` (`dev` か `prod`) と `mode` (`deploy`)。dev では、dev のロックの持ち主にする PR 番号 (`pr-number`) も渡す ([dev のロック](../deploy.md#dev-のロック))。手動実行は、`--ref` で指したブランチのコードをそのままデプロイするので、ブランチを必ず指定する。
 
 | 環境 | `--ref` | 理由 |
 |---|---|---|
@@ -69,7 +69,7 @@ AWS CLI は、環境ごとに `--profile nagiyu-dev` か `--profile nagiyu-prod`
 
 ```bash
 gh workflow run deploy.yml --ref master -f environment=prod -f mode=deploy
-gh workflow run deploy.yml --ref <dev に載っているブランチ> -f environment=dev -f mode=deploy
+gh workflow run deploy.yml --ref <dev に載っているブランチ> -f environment=dev -f mode=deploy -f pr-number=<そのブランチのロックの PR 番号>
 ```
 
 ### Google OAuth のクライアントを用意する
