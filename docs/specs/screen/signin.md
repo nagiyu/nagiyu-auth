@@ -1,7 +1,7 @@
 ---
 sources:
   - web/src/app/signin/page.tsx
-  - web/src/middleware.ts
+  - web/src/proxy.ts
   - web/src/lib/auth/auth.ts
   - web/src/lib/callback-url.ts
   - web/src/lib/signin-error-message.ts

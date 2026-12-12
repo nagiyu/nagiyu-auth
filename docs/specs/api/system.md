@@ -4,7 +4,7 @@ sources:
   - web/src/app/api/auth/[...nextauth]/route.ts
   - web/src/lib/auth/auth.ts
   - web/src/lib/auth/session.ts
-  - web/src/middleware.ts
+  - web/src/proxy.ts
 sources_hash: 0c38d811b650be738b8a5906616666b6bb6537eb11ad8e59d6bbfab0137b6b4d
 ---
 

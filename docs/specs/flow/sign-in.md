@@ -1,6 +1,6 @@
 ---
 sources:
-  - web/src/middleware.ts
+  - web/src/proxy.ts
   - web/src/lib/auth/auth.ts
   - web/src/app/signin/page.tsx
   - web/src/app/auth/error/page.tsx
