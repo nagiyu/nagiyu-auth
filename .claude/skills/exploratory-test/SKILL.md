@@ -31,6 +31,7 @@ description: Auth の探索的テストの、サービスに固有の部分。�
 ## 勘所
 
 - ユーザーを seed する手段が無い (OAuth の signIn コールバックでしか作られない)。一覧と編集の UI は `page.route` でモックし、実 API は権限、検証、404 の確認に使う。一覧は `'**/api/users?*'`、詳細は `/\/api\/users\/u1$/` のような正規表現で、`/roles` と区別して止める。
+- 実ユーザーが無くても、実 API の検証は確かめられる。PATCH の本文の検証と `roles:assign` の権限、POST `/roles` の本文とロールの検証、DELETE の自分自身の削除は、対象のユーザーを引く前に走る。`/api/users/me` は、セッションのユーザーが DB にいないので、常に 404 になる。
 - 「Google でサインイン」は、`accounts.google.com` を route で止めれば、遷移先と `authjs.callback-url` の Set-Cookie を観察できる。`next dev` では `__Host-` や `__Secure-` 付きの Cookie がブラウザに保存されない (Secure が付かない) ので、Set-Cookie ヘッダで確かめる。
 - 編集画面のロールのチェックボックスは、説明文までアクセシブルネームに入る (「管理者 ユーザーの管理、…」)。`{ name: /^管理者/ }` のように、ロール名の前方一致の正規表現で取る。`exact: true` では見つからない。
 - 課金 (Stripe) は環境変数が無いと無効で、`/plans` は「準備中です」だけになる。プランの各状態はローカルでは探索できない。
