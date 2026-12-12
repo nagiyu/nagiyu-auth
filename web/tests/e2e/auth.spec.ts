@@ -10,7 +10,7 @@ import { test, expect } from '@playwright/test';
  * 委ねる（「未認証時に外部サインインURLへリダイレクトする」「ローカルサインインURLに
  * リダイレクトできる」「未認証の場合は permission チェックを経由せずサインインへ
  * リダイレクトする」の 3 ケースで担保済み）。
- * `src/middleware.ts` はこの `createAuthMiddleware` をそのまま利用している。
+ * `src/proxy.ts` はこの `createAuthMiddleware` をそのまま利用している。
  */
 test.describe('Auth Service', () => {
   test('サインインページが表示される', async ({ page }) => {

@@ -1,10 +1,10 @@
 ---
 sources:
-  - web/src/middleware.ts
+  - web/src/proxy.ts
   - web/src/lib/auth/auth.ts
   - web/src/app/signin/page.tsx
   - web/src/app/auth/error/page.tsx
-sources_hash: 62f90cb874981c3c8418e2eaf1db9861c125f0318aa15d6457a226d51fac1d9b
+sources_hash: a1b8d1357ebd0701fdaf43c9189d0a968eddf3316f536bc99ccbfa7a20282637
 ---
 
 # サインインの経路

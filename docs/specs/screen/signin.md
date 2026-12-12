@@ -1,11 +1,11 @@
 ---
 sources:
   - web/src/app/signin/page.tsx
-  - web/src/middleware.ts
+  - web/src/proxy.ts
   - web/src/lib/auth/auth.ts
   - web/src/lib/callback-url.ts
   - web/src/lib/signin-error-message.ts
-sources_hash: 0a9fdc56c392b8b1708341a07be703fe1b271e8e21adde727f75b9de42286899
+sources_hash: 601ac265edcb9d1251d2468b48d224dda988bf45880ab8beff9eee75ac38b07f
 ---
 
 # サインイン画面

@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 // テスト環境で認証をスキップする場合は、auth を読み込まない
-// (auth を読み込むと DynamoDBUserRepository が読み込まれ、Edge Runtime で node:crypto エラーが発生するため)
+// (読み込むと、モジュールの初期化で Google OAuth の環境変数の検証などが走るため)
 const skipAuthCheck = process.env.SKIP_AUTH_CHECK === 'true';
 const authMiddlewareHandler = createAuthMiddleware({
   isPublicPath: (pathname) =>
@@ -13,7 +13,7 @@ const authMiddlewareHandler = createAuthMiddleware({
   getCallbackUrl: (request) => request.nextUrl.pathname + request.nextUrl.search,
 });
 
-export default async function middleware(req: NextRequest) {
+export default async function proxy(req: NextRequest) {
   // テスト環境で認証をスキップ
   if (skipAuthCheck) {
     return NextResponse.next();
@@ -30,8 +30,7 @@ export default async function middleware(req: NextRequest) {
   return (authMiddleware as any)(req);
 }
 
+// proxy は Node.js runtime で動き、runtime の指定はできない
 export const config = {
   matcher: ['/((?!api|_next/static|_next/image|favicon.ico|auth).*)'],
-  // Node.js runtime を使用して node:crypto を許可
-  runtime: 'nodejs',
 };
