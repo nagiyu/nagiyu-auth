@@ -28,8 +28,10 @@ const NO_WRAP_CELL_SX = { whiteSpace: 'nowrap' } as const;
 // 長いメールアドレスは折り返す。最小幅が無いと他の列に幅を取られて、短いアドレスまで割れる
 const EMAIL_CELL_SX = { minWidth: 200, overflowWrap: 'anywhere' } as const;
 
-// 最小幅が無いと名前が 1 文字ずつ割れるほど潰される。セルの余白を含むため、4〜5 文字の名前が 1 行に収まる幅にする
-const NAME_CELL_SX = { minWidth: '8em' } as const;
+// 最小幅が無いと名前が 1 文字ずつ割れるほど潰される。セルの余白を含むため、4〜5 文字の名前が 1 行に収まる幅にする。
+// 空白の無い長い名前は、折り返さないと表を横に広げ、操作列を画面の外へ押し出す。
+// 最大幅が無いと、長い名前の列が余った幅を取り込み、ロールの札が縦に積まれる
+const NAME_CELL_SX = { minWidth: '8em', maxWidth: '20em', overflowWrap: 'anywhere' } as const;
 
 // カード内の項目名と値を縦に積む。メールアドレスは長いので、カードやページを横に広げないよう折り返す
 const CARD_VALUE_SX = { overflowWrap: 'anywhere' } as const;
