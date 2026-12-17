@@ -165,8 +165,15 @@ async function main(): Promise<void> {
       ...(process.env.CAPTURE_CHROMIUM_PATH
         ? { executablePath: process.env.CAPTURE_CHROMIUM_PATH }
         : {}),
-      // GPU とフォントのヒンティングによる描画の揺れを避け、同じ環境なら同じ画像にする
-      args: ['--disable-gpu', '--font-render-hinting=none', '--disable-lcd-text'],
+      // GPU とフォントのヒンティングによる描画の揺れを避け、同じ環境なら同じ画像にする。
+      // 部分的な描き直しを止めるのは、描き直しが撮る前に起きるかどうかで、
+      // 枠線の角のアンチエイリアスが 1 段ずれるため
+      args: [
+        '--disable-gpu',
+        '--font-render-hinting=none',
+        '--disable-lcd-text',
+        '--disable-partial-raster',
+      ],
     });
     try {
       for (const scenario of scenarios) {
